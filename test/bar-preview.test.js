@@ -470,6 +470,27 @@ test("spoken words show in the bar and never land in the typed draft", async () 
   assert.equal(get("prompt").hidden, false);
 });
 
+test("typing after a spoken reply releases the microphone without an explicit Stop", async (t) => {
+  const track = { stop: t.mock.fn() };
+  const { get, sent, ui, submit, type } = loadBar({
+    getUserMedia: async () => ({
+      getAudioTracks: () => [track],
+      getTracks: () => [track],
+    }),
+  });
+  t.after(() => ui("reset"));
+  await submit();
+  await ui("end", { kind: "reply", text: "Please open the app." });
+  type("It's open now");
+  assert.equal(track.stop.mock.callCount(), 1);
+  assert.equal(get("wave").hidden, true);
+  await submit();
+  assert.deepEqual(sent, [
+    ["stop", "typing"],
+    ["command", "It's open now"],
+  ]);
+});
+
 test("a typed draft survives a voice session and submits as typed", async () => {
   const { get, sent, ui, submit } = loadBar();
   await submit();
@@ -1335,7 +1356,7 @@ test("the bar takes a new request after someone took over", async () => {
   heard.sent.length = 0;
   heard.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(heard.get("prompt").value, "h");
-  assert.deepEqual(heard.sent, [["stop"]]);
+  assert.deepEqual(heard.sent, [["stop", "typing"]]);
 });
 
 // An input method such as Korean only works in a field that has the keyboard.
@@ -1358,9 +1379,9 @@ test("the field has the keyboard before the first key, also while it can't be se
   assert.equal(get("wave").hidden, true);
   assert.deepEqual(ready(), { keyboard: true, seen: true });
   assert.equal(field.value, "ㅇ");
-  assert.deepEqual(sent, [["stop"], ["warm"]]);
+  assert.deepEqual(sent, [["stop", "typing"], ["warm"]]);
   type("안");
-  assert.deepEqual(sent, [["stop"], ["warm"], ["warm"]]);
+  assert.deepEqual(sent, [["stop", "typing"], ["warm"], ["warm"]]);
 
   // Words that were heard are a request. A key can't change them.
   field.value = "";

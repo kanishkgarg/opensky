@@ -560,7 +560,7 @@ function typing() {
   // After a pause the microphone can still be on.
   if (!quiet) {
     reset();
-    sky.send("stop");
+    sky.send("stop", "typing");
   }
 }
 // A key pressed anywhere else in the bar, such as on Stop.

@@ -1974,7 +1974,14 @@ function cancel({ keepWarm = true } = {}) {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
-function stop(message = "") {
+function closeWhenIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    live?.close();
+    live = null;
+  }, 90000);
+}
+function stop(message = "", { typing = false } = {}) {
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -1988,8 +1995,11 @@ function stop(message = "") {
   sharing.end();
   pictures = [];
   left = { pictures };
-  live?.close();
-  live = null;
+  if (typing && live?.endListeningForTyping?.()) closeWhenIdle();
+  else {
+    live?.close();
+    live = null;
+  }
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -2059,11 +2069,7 @@ function finish(message, kind = "done") {
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     releaseScreen();
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, 90000);
+    closeWhenIdle();
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -3565,6 +3571,8 @@ ipcMain.on("stop", (event, reason) => {
     return setup.failedTrial(microphoneOff() ? "microphone" : "");
   if (event.sender === bar?.webContents && reason === "microphone")
     return stop("Voice stopped. Check your microphone and try again.");
+  if (reason === "typing" && fromBar(event) && voice && !busy && !reviewing())
+    return stop("", { typing: true });
   stop();
 });
 ipcMain.on("quit", (event) => {

@@ -44,6 +44,15 @@ class WhisperGateway extends ChatCompletions {
   voiceReady() {
     return ready("whisper", this.request);
   }
+  // Local transcription has no live provider stream. Keep only completed
+  // conversation turns when the person switches to typing between requests.
+  endListeningForTyping() {
+    if (this.closed || this.unfinished || !this.history.length) return false;
+    this.turn?.abort();
+    this.turn = null;
+    this.speech.reset();
+    return true;
+  }
 }
 class Vercel extends WhisperGateway {
   static stream = true;

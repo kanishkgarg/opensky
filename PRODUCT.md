@@ -249,6 +249,8 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 
 **Follow-up questions.** With an API key, ChatGPT or your own server, Opensky remembers the conversation while the connection is open. With a key or your own server, that’s the last four questions and answers. A request you interrupt counts too, so “No, make it green” still makes sense. If you ask in English about something it just said, it can answer from memory without another picture of your screen.
 
+With a Chat Completions gateway that uses local speech recognition, you can type a follow-up after a spoken reply. Typing stops the microphone and screen sharing but keeps the conversation for the usual 90 seconds of inactivity. A new desktop request gets a fresh picture. Pressing Stop or hiding the bar still ends the session.
+
 **From before 0.9.** If someone connected Ollama, MonstarX Studio or MiniCPM Live in 0.8, it keeps working. New connections to Ollama and Studio go through **Connect your own server**. MiniCPM Live can’t be chosen any more.
 
 ### Rules

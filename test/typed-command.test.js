@@ -123,6 +123,11 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
   if (options.capturesOff)
     stub("../app/windows-capture", { capturesOff: options.capturesOff });
   stub("../app/codex", { Subscription: Client });
+  if (options.config?.provider === "custom" && Client)
+    stub("../app/vercel", {
+      ...require("../app/vercel"),
+      CustomGateway: Client,
+    });
   stub("../app/gemini", { Gemini: Client });
   stub("../app/minicpm", Client);
   const main = require.resolve("../app/main");
@@ -240,8 +245,71 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       next({ sender: webContents }, act);
     });
   submit.stop = () => ipcMain.emit("stop", {});
+  submit.typeInstead = () =>
+    ipcMain.emit(
+      "stop",
+      { sender: webContents, senderFrame: webContents.mainFrame },
+      "typing",
+    );
   return submit;
 }
+
+test("typing after a spoken gateway reply keeps the task but not the old screen", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { CustomGateway } = require("../app/vercel");
+  const task = "Draft a greeting in the chat app";
+  const sent = [];
+  let client;
+  class Gateway extends CustomGateway {
+    constructor(key, callbacks) {
+      super(
+        key,
+        {
+          ...callbacks,
+          arm() {},
+          frame: async () =>
+            "data:image/jpeg;base64," + (sent.length ? "bmV3" : "b2xk"),
+          observe: async () => "",
+          bind: () => assert.fail,
+        },
+        async (_, init) => {
+          sent.push(JSON.parse(init.body).messages);
+          return Response.json({
+            choices: [
+              {
+                message: { role: "assistant", content: "Please open the app." },
+              },
+            ],
+          });
+        },
+      );
+      client = this;
+      this.speech.transcript = async () => task;
+    }
+    async voiceReady() {}
+  }
+  const submit = loadCommand(t, Gateway, {}, () => ({ x: 0, y: 0 }), {
+    config: { provider: "custom", customBaseUrl: "https://example.com/v1" },
+  });
+  t.after(submit.stop);
+  await submit.listen();
+  await client.ask(null, "sample");
+  assert.equal(sent.length, 1);
+  submit.typeInstead();
+  await submit({}, "It is open now, continue");
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].some((m) => m.role === "user" && m.content === task));
+  assert.match(JSON.stringify(sent[1]), /Please open the app/);
+  assert.doesNotMatch(JSON.stringify(sent[1]), /b2xk/);
+  assert.match(JSON.stringify(sent[1]), /bmV3/);
+  submit.stop();
+  await submit({}, "New task");
+  assert.doesNotMatch(JSON.stringify(sent[2]), /Draft a greeting/);
+  await submit.listen();
+  submit.typeInstead();
+  t.mock.timers.tick(90001);
+  assert.equal(client.closed, true);
+});
 
 test("a late typed command failure cannot stop its replacement", async (t) => {
   const attempts = [];
