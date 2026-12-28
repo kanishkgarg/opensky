@@ -2593,10 +2593,42 @@ async function keyboardTarget(signal, check, expected) {
   if (!target) throw Error("Paused · The target changed. Ask again.");
   return target;
 }
+// During an app switch macOS can briefly name the window but not place it.
+// Retry only the read, before any input, and never follow a different window.
+async function macScreenForInput(signal) {
+  const version = barFocusVersion;
+  const before = guard.hands();
+  const target = frontWindow();
+  const away = await guard.otherScreen();
+  signal.throwIfAborted();
+  if (away != null) return away;
+  if (!target || target.endsWith(":0")) return null;
+  const unchanged = () => {
+    signal.throwIfAborted();
+    const now = guard.hands();
+    return (
+      version === barFocusVersion &&
+      !bar.isFocused() &&
+      now.clicks === before.clicks &&
+      now.strokes === before.strokes &&
+      !driver.pressing() &&
+      frontWindow() === target
+    );
+  };
+  for (let i = 0; i < 2; i++) {
+    await delay(80);
+    if (!unchanged()) return null;
+    const retry = await guard.otherScreen();
+    if (!unchanged() || retry === true) return null;
+    if (retry === false) return false;
+  }
+  return null;
+}
 // Choosing a screen or pausing ends the previous Windows reader. A picture
 // can't wait for a cold reader, but an input must get a fresh answer. Pausing
 // immediately would close the new reader on every attempt to carry on.
 async function screenForInput(signal) {
+  if (mac && workScreen.automatic) return macScreenForInput(signal);
   const starting = windows && guard.access.warm?.(signal);
   // The reader is needed only if Windows can't tell by itself.
   if (!starting || (await windowFrame())) return guard.otherScreen();

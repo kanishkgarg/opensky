@@ -181,6 +181,10 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       }
       fakeBar.take = media;
       fakeBar.release = releaseScreen;
+      fakeBar.screenForInput = (read, signal) => {
+        guard.otherScreen = read;
+        return screenForInput(signal);
+      };
       if (fakeBar.options.config) {
         config = fakeBar.options.config;
         guard.observe = async (_, share) => (share ? "names" : "");
@@ -242,6 +246,43 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
   submit.stop = () => ipcMain.emit("stop", {});
   return submit;
 }
+
+test("a Mac can place the same window after a brief focus gap", async (t) => {
+  let target = "42:1";
+  let clicks = 0;
+  const { bar } = loadCommand(
+    t,
+    null,
+    { clicks: () => clicks, strokes: () => 0, pressing: () => false },
+    () => ({ x: 10, y: 10 }),
+    {
+      platform: "darwin",
+      frontWindow: () => target,
+      displays: [{ id: 2, bounds: { x: 1000, y: 0, width: 900, height: 800 } }],
+    },
+  );
+  const check = async (answers, during = () => {}) => {
+    const controller = new AbortController();
+    return bar.screenForInput(() => {
+      assert.ok(answers.length);
+      const answer = answers.shift();
+      if (answer === false) during(controller);
+      return answer;
+    }, controller.signal);
+  };
+  assert.equal(await check([null, false]), false);
+  assert.equal(await check([true]), true);
+  assert.equal(await check([null, true]), null);
+  assert.equal(await check([null, null, null]), null);
+  await assert.rejects(
+    check([null, false], (c) => c.abort()),
+    /abort/i,
+  );
+  assert.equal(await check([null, false], () => clicks++), null);
+  assert.equal(await check([null, false], () => (target = "42:2")), null);
+  target = "42:0";
+  assert.equal(await check([null]), null);
+});
 
 test("a late typed command failure cannot stop its replacement", async (t) => {
   const attempts = [];

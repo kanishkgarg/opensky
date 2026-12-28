@@ -563,6 +563,8 @@ On ChatGPT, OpenAI Responses, compatible gateways and local vision connections t
 
 A live conversation can share another screen when you switch windows between requests, even while you’re quiet. Moving the pointer alone doesn’t switch it.
 
+With automatic screen selection and multiple displays, a Mac can briefly lose track of where a window is during an app switch. Before sending input, Opensky checks again twice at most, 80 ms apart. It continues only if the same window is on the shared screen and you haven’t taken over. It never repeats a click or keystroke to restore focus.
+
 On Windows, when multiple capture sources omit display IDs, Opensky requires a different screen number for each active display. It checks the selected secondary screen against its Windows device name and pixel bounds. If the list is incomplete or ambiguous, it shares nothing. There’s one exception: with two graphics cards, as in many laptops, the list can leave out the screens of one of them. If every listed source names another screen, Opensky asks for yours by the number that Windows gives it.
 
 To keep it on one screen, choose that under **Settings → More → Screen to share until you quit**. For example, put a video editor in the middle of the second screen, select that screen and ask Opensky to press Play while you type on the first. Changing the choice ends the current session. A chosen screen never changes by itself, wherever you click or point. If Opensky needs you to choose a window, the pause names the chosen screen and gives its size as shown in Settings. Click the window you want there and choose **Carry on**.
