@@ -255,7 +255,6 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
 }
 
 test("typing after a spoken gateway reply keeps the task but not the old screen", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
   const { CustomGateway } = require("../app/vercel");
   const task = "Draft a greeting in the chat app";
   const sent = [];
@@ -306,6 +305,7 @@ test("typing after a spoken gateway reply keeps the task but not the old screen"
   await submit({}, "New task");
   assert.doesNotMatch(JSON.stringify(sent[2]), /Draft a greeting/);
   await submit.listen();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   submit.typeInstead();
   t.mock.timers.tick(90001);
   assert.equal(client.closed, true);
